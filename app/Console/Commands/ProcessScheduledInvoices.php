@@ -3,9 +3,12 @@
 namespace App\Console\Commands;
 
 use App\Models\Invoice;
+use App\Models\Transfer;
+use App\Models\User;
 use Illuminate\Console\Command;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\DB;
 
 class ProcessScheduledInvoices extends Command
 {
@@ -48,8 +51,8 @@ class ProcessScheduledInvoices extends Command
                 'payment_attempts' => $invoice->payment_attempts + 1,
             ]);
 
-            // محاكاة عملية المعالجة (في التطبيق الحقيقي ستكون عملية دفع فعلية)
-            $this->simulatePaymentProcessing($invoice);
+            // تنفيذ التحويل عبر المحفظة
+            $this->processWalletTransfer($invoice);
 
             // تحديث تاريخ المحاولة التالية (10 دقائق من الآن)
             $nextAttempt = Carbon::now()->addMinutes(10);
@@ -75,19 +78,55 @@ class ProcessScheduledInvoices extends Command
         }
     }
 
-    private function simulatePaymentProcessing(Invoice $invoice)
+    private function processWalletTransfer(Invoice $invoice)
     {
-        // محاكاة تأخير في المعالجة
-        sleep(1);
+        DB::transaction(function () use ($invoice) {
+            // قفل سجل المستخدم أثناء التحقق من الرصيد لتجنب السباقات
+            $user = User::where('id', $invoice->user_id)->lockForUpdate()->firstOrFail();
 
-        // محاكاة نجاح أو فشل العملية (90% نجاح)
-        $success = rand(1, 100) <= 90;
+            $amountToCharge = $invoice->total_amount ?? $invoice->amount;
 
-        if ($success) {
+            if ($user->account_balance < $amountToCharge) {
+                // رصيد غير كافٍ
+                $invoice->update(['status' => 'failed']);
+                Log::warning("Insufficient wallet balance for invoice {$invoice->invoice_number} (user {$user->id})");
+                return;
+            }
+
+            // خصم المبلغ
+            $user->account_balance = $user->account_balance - $amountToCharge;
+            $user->save();
+
+            // إنشاء تحويل مرتبط ببيانات الفاتورة
+            $reference = $this->generateReferenceNumber();
+
+            Transfer::create([
+                'user_id' => $user->id,
+                'amount' => $invoice->amount,
+                'currency' => $invoice->currency,
+                'status' => 'completed',
+                'transfer_date' => Carbon::now(),
+                'reference_number' => $reference,
+                'description' => $invoice->description,
+                'recipient_name' => $invoice->recipient_name,
+                'recipient_account' => $invoice->recipient_account,
+                'bank_name' => $invoice->bank_name,
+                'swift_code' => $invoice->swift_code,
+                'iban' => $invoice->iban,
+                'processing_fee' => $invoice->processing_fee ?? 0,
+                'total_amount' => $invoice->total_amount ?? $invoice->amount,
+                'notes' => $invoice->notes,
+            ]);
+
+            // تحديث حالة الفاتورة إلى مكتملة
             $invoice->update(['status' => 'completed']);
-        } else {
-            $invoice->update(['status' => 'failed']);
-        }
+        });
+    }
+
+    private function generateReferenceNumber(): string
+    {
+        // مرجع بسيط وفريد نسبياً
+        return 'TR-' . strtoupper(uniqid()) . '-' . now()->format('YmdHis');
     }
 
     private function updateOverdueInvoices()

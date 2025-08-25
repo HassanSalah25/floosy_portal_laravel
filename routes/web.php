@@ -34,6 +34,7 @@ Route::middleware('auth')->group(function () {
     // التحويلات
     Route::resource('transfers', TransferController::class)->except(['edit', 'update', 'destroy']);
     Route::post('/transfers/{transfer}/cancel', [TransferController::class, 'cancel'])->name('transfers.cancel');
+    Route::post('/wallet-transfer', [TransferController::class, 'walletTransfer'])->name('transfers.wallet');
     
     // الفواتير
     Route::resource('invoices', InvoiceController::class)->except(['edit', 'update', 'destroy']);

@@ -115,8 +115,7 @@
                         <div class="col-md-6 mb-3">
                             <label for="transfer_date" class="form-label">تاريخ التحويل</label>
                             <input type="date" class="form-control @error('transfer_date') is-invalid @enderror" 
-                                   id="transfer_date" name="transfer_date" value="{{ old('transfer_date') }}"
-                                   min="{{ date('Y-m-d', strtotime('+1 day')) }}">
+                                   id="transfer_date" name="transfer_date" value="{{ old('transfer_date') }}">
                             @error('transfer_date')
                                 <div class="invalid-feedback">{{ $message }}</div>
                             @enderror
@@ -142,6 +141,81 @@
                         <button type="submit" class="btn btn-primary">
                             <i class="fas fa-paper-plane me-2"></i>
                             إنشاء التحويل
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card mt-4">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-exchange-alt me-2"></i>
+                    تحويل محفظة إلى محفظة
+                </h5>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ route('transfers.wallet') }}">
+                    @csrf
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="w_amount" class="form-label">المبلغ <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <input type="number" step="0.01" min="1" max="1000000"
+                                       class="form-control @error('amount') is-invalid @enderror"
+                                       id="w_amount" name="amount" value="{{ old('amount') }}" required>
+                                <span class="input-group-text">ريال</span>
+                            </div>
+                            @error('amount')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                        </div>
+
+                        <div class="col-md-6 mb-3">
+                            <label for="w_currency" class="form-label">العملة <span class="text-danger">*</span></label>
+                            <select class="form-select @error('currency') is-invalid @enderror"
+                                    id="w_currency" name="currency" required>
+                                <option value="">اختر العملة</option>
+                                @foreach($currencies as $currency)
+                                    <option value="{{ $currency }}" {{ old('currency') == $currency ? 'selected' : '' }}>
+                                        {{ $currency }}
+                                    </option>
+                                @endforeach
+                            </select>
+                            @error('currency')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="to_user_id" class="form-label">معرف المستخدم المستلم</label>
+                            <input type="number" class="form-control @error('to_user_id') is-invalid @enderror"
+                                   id="to_user_id" name="to_user_id" value="{{ old('to_user_id') }}"
+                                   placeholder="مثال: 42">
+                            @error('to_user_id')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                        </div>
+
+                        <div class="col-md-6 mb-3">
+                            <label for="to_email" class="form-label">بريد المستخدم المستلم</label>
+                            <input type="email" class="form-control @error('to_email') is-invalid @enderror"
+                                   id="to_email" name="to_email" value="{{ old('to_email') }}"
+                                   placeholder="user@example.com">
+                            @error('to_email')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                            <small class="form-text text-muted">حدد أحد الحقلين: المعرف أو البريد فقط</small>
+                        </div>
+                    </div>
+
+                    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                        <button type="submit" class="btn btn-success">
+                            <i class="fas fa-check me-2"></i>
+                            تنفيذ تحويل المحفظة
                         </button>
                     </div>
                 </form>
